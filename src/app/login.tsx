@@ -1,8 +1,10 @@
+import { loginApi, saveAuthSession } from "@/services/authService";
 import { authStyles } from "@/styles/authStyles";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -19,20 +21,36 @@ export default function LoginScreen() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [focusedField, setFocusedField] = useState<"email" | "password" | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleLogin = () => {
-    if (!email.trim() || !password.trim()) {
+  const handleLogin = async () => {
+    const cleanEmail = email.trim();
+    const cleanPassword = password.trim();
+
+    if (!cleanEmail || !cleanPassword) {
       Alert.alert("Input Belum Lengkap", "Silakan masukkan email dan password Anda.");
       return;
     }
 
-    // Catatan: Pada modul berikutnya, bagian ini akan dihubungkan
-    // ke Fetch API endpoint POST /api/login pada server Laravel 13.
-    router.replace({
-      pathname: "/tabs",
-      params: { email: email.trim() },
-    });
+    try {
+      setIsLoading(true);
+      const response = await loginApi({
+        email: cleanEmail,
+        password: cleanPassword,
+      });
+
+      await saveAuthSession(response.user, response.token);
+
+      router.replace("/tabs/home");
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Terjadi kesalahan saat login.";
+      Alert.alert("Login Gagal", message);
+    } finally {
+      setIsLoading(false);
+    }
   };
+
   return (
     <SafeAreaView style={authStyles.safeArea}>
       <KeyboardAvoidingView
@@ -77,6 +95,7 @@ export default function LoginScreen() {
                   placeholderTextColor="#94A3B8"
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  editable={!isLoading}
                   value={email}
                   onChangeText={setEmail}
                   onFocus={() => setFocusedField("email")}
@@ -105,6 +124,7 @@ export default function LoginScreen() {
                   placeholderTextColor="#94A3B8"
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
+                  editable={!isLoading}
                   value={password}
                   onChangeText={setPassword}
                   onFocus={() => setFocusedField("password")}
@@ -112,6 +132,7 @@ export default function LoginScreen() {
                 />
                 <TouchableOpacity
                   style={authStyles.eyeButton}
+                  disabled={isLoading}
                   onPress={() => setShowPassword(!showPassword)}
                 >
                   <Ionicons
@@ -126,10 +147,17 @@ export default function LoginScreen() {
             <TouchableOpacity
               style={authStyles.primaryButton}
               activeOpacity={0.85}
+              disabled={isLoading}
               onPress={handleLogin}
             >
-              <Text style={authStyles.primaryButtonText}>Masuk Sekarang</Text>
-              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+              {isLoading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Text style={authStyles.primaryButtonText}>Masuk Sekarang</Text>
+                  <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+                </>
+              )}
             </TouchableOpacity>
 
             <View style={authStyles.dividerRow}>
@@ -140,7 +168,10 @@ export default function LoginScreen() {
 
             <View style={authStyles.footerRow}>
               <Text style={authStyles.footerText}>Belum punya akun?</Text>
-              <TouchableOpacity onPress={() => router.push("/register")}>
+              <TouchableOpacity
+                disabled={isLoading}
+                onPress={() => router.push("/register")}
+              >
                 <Text style={authStyles.footerLink}>Daftar Sekarang</Text>
               </TouchableOpacity>
             </View>

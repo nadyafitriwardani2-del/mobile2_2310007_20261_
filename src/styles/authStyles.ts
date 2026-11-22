@@ -112,6 +112,15 @@ export const authStyles = StyleSheet.create({
     color: "#94A3B8",
     marginTop: 5,
   },
+  primaryButtonDisabled: {
+    opacity: 0.65,
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "#F8FAFC",
+  },
   primaryButton: {
     flexDirection: "row",
     backgroundColor: "#2563EB",

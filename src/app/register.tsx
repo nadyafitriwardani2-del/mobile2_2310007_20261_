@@ -1,51 +1,107 @@
+import { registerApi, saveAuthSession } from "@/services/authService";
 import { authStyles } from "@/styles/authStyles";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
-    Alert,
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function RegisterScreen() {
   const [nama, setNama] = useState("");
   const [email, setEmail] = useState("");
+  const [noHp, setNoHp] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [focusedField, setFocusedField] = useState<
-    "nama" | "email" | "password" | "confirm" | null
+    "nama" | "email" | "noHp" | "password" | "confirm" | null
   >(null);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleRegister = () => {
-    if (!nama.trim() || !email.trim() || !password.trim() || !confirmPassword.trim()) {
+  const handleRegister = async () => {
+    const cleanNama = nama.trim();
+    const cleanEmail = email.trim();
+    const cleanNoHp = noHp.trim();
+    const cleanPassword = password.trim();
+    const cleanConfirm = confirmPassword.trim();
+
+    if (
+      !cleanNama ||
+      !cleanEmail ||
+      !cleanNoHp ||
+      !cleanPassword ||
+      !cleanConfirm
+    ) {
       Alert.alert("Pendaftaran Gagal", "Semua kolom formulir wajib diisi.");
       return;
     }
-    if (password.length < 6) {
-      Alert.alert("Kata Sandi Lemah", "Kata sandi minimal terdiri dari 6 karakter.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      Alert.alert("Tidak Cocok", "Konfirmasi kata sandi tidak sama dengan kata sandi.");
+
+    if (cleanPassword.length < 6) {
+      Alert.alert(
+        "Kata Sandi Lemah",
+        "Kata sandi minimal terdiri dari 6 karakter."
+      );
       return;
     }
 
-    // Catatan: Pada modul berikutnya, data ini akan dikirim sebagai JSON
-    // ke endpoint POST /api/register Laravel 13.
-    Alert.alert(
-      "Pendaftaran Berhasil!",
-      `Akun atas nama ${nama.trim()} siap digunakan. Silakan masuk melalui halaman Login.`,
-      [{ text: "Ke Login", onPress: () => router.back() }]
-    );
+    if (cleanPassword !== cleanConfirm) {
+      Alert.alert(
+        "Tidak Cocok",
+        "Konfirmasi kata sandi tidak sama dengan kata sandi."
+      );
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      const response = await registerApi({
+        nama: cleanNama,
+        email: cleanEmail,
+        no_hp: cleanNoHp,
+        password: cleanPassword,
+        password_confirmation: cleanConfirm,
+      });
+
+      if (response.token && response.user) {
+        await saveAuthSession(response.user, response.token);
+      }
+
+      Alert.alert(
+        "Pendaftaran Berhasil!",
+        `Akun atas nama ${cleanNama} berhasil dibuat.`,
+        [
+          {
+            text: "Lanjut",
+            onPress: () => {
+              if (response.token && response.user) {
+                router.replace("/tabs/home");
+              } else {
+                router.replace("/login");
+              }
+            },
+          },
+        ]
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Terjadi kesalahan saat mendaftarkan akun.";
+      Alert.alert("Pendaftaran Gagal", message);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -60,7 +116,11 @@ export default function RegisterScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Tombol Kembali Kustom */}
-          <TouchableOpacity style={authStyles.topBackButton} onPress={() => router.back()}>
+          <TouchableOpacity
+            style={authStyles.topBackButton}
+            disabled={isLoading}
+            onPress={() => router.back()}
+          >
             <Ionicons name="arrow-back" size={20} color="#0F172A" />
           </TouchableOpacity>
 
@@ -92,8 +152,9 @@ export default function RegisterScreen() {
                 />
                 <TextInput
                   style={authStyles.input}
-                  placeholder="Contoh: Muhammad Rizki"
+                  placeholder="Contoh: Nadya Fitri"
                   placeholderTextColor="#94A3B8"
+                  editable={!isLoading}
                   value={nama}
                   onChangeText={setNama}
                   onFocus={() => setFocusedField("nama")}
@@ -123,9 +184,39 @@ export default function RegisterScreen() {
                   placeholderTextColor="#94A3B8"
                   keyboardType="email-address"
                   autoCapitalize="none"
+                  editable={!isLoading}
                   value={email}
                   onChangeText={setEmail}
                   onFocus={() => setFocusedField("email")}
+                  onBlur={() => setFocusedField(null)}
+                />
+              </View>
+            </View>
+
+            {/* Nomor HP */}
+            <View style={authStyles.formGroup}>
+              <Text style={authStyles.label}>Nomor HP</Text>
+              <View
+                style={[
+                  authStyles.inputWrapper,
+                  focusedField === "noHp" && authStyles.inputWrapperFocused,
+                ]}
+              >
+                <Ionicons
+                  name="call-outline"
+                  size={20}
+                  color={focusedField === "noHp" ? "#2563EB" : "#64748B"}
+                  style={authStyles.inputIcon}
+                />
+                <TextInput
+                  style={authStyles.input}
+                  placeholder="Contoh: 081234567890"
+                  placeholderTextColor="#94A3B8"
+                  keyboardType="phone-pad"
+                  editable={!isLoading}
+                  value={noHp}
+                  onChangeText={setNoHp}
+                  onFocus={() => setFocusedField("noHp")}
                   onBlur={() => setFocusedField(null)}
                 />
               </View>
@@ -152,6 +243,7 @@ export default function RegisterScreen() {
                   placeholderTextColor="#94A3B8"
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
+                  editable={!isLoading}
                   value={password}
                   onChangeText={setPassword}
                   onFocus={() => setFocusedField("password")}
@@ -159,6 +251,7 @@ export default function RegisterScreen() {
                 />
                 <TouchableOpacity
                   style={authStyles.eyeButton}
+                  disabled={isLoading}
                   onPress={() => setShowPassword(!showPassword)}
                 >
                   <Ionicons
@@ -168,7 +261,9 @@ export default function RegisterScreen() {
                   />
                 </TouchableOpacity>
               </View>
-              <Text style={authStyles.helperText}>Gunakan kombinasi huruf dan angka.</Text>
+              <Text style={authStyles.helperText}>
+                Gunakan kombinasi huruf dan angka.
+              </Text>
             </View>
 
             {/* Konfirmasi Password */}
@@ -192,6 +287,7 @@ export default function RegisterScreen() {
                   placeholderTextColor="#94A3B8"
                   secureTextEntry={!showConfirm}
                   autoCapitalize="none"
+                  editable={!isLoading}
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
                   onFocus={() => setFocusedField("confirm")}
@@ -199,6 +295,7 @@ export default function RegisterScreen() {
                 />
                 <TouchableOpacity
                   style={authStyles.eyeButton}
+                  disabled={isLoading}
                   onPress={() => setShowConfirm(!showConfirm)}
                 >
                   <Ionicons
@@ -213,15 +310,25 @@ export default function RegisterScreen() {
             <TouchableOpacity
               style={authStyles.primaryButton}
               activeOpacity={0.85}
+              disabled={isLoading}
               onPress={handleRegister}
             >
-              <Text style={authStyles.primaryButtonText}>Daftar Akun</Text>
-              <Ionicons name="checkmark" size={19} color="#FFFFFF" />
+              {isLoading ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <>
+                  <Text style={authStyles.primaryButtonText}>Daftar Akun</Text>
+                  <Ionicons name="checkmark" size={19} color="#FFFFFF" />
+                </>
+              )}
             </TouchableOpacity>
 
             <View style={[authStyles.footerRow, { marginTop: 18 }]}>
               <Text style={authStyles.footerText}>Sudah memiliki akun?</Text>
-              <TouchableOpacity onPress={() => router.back()}>
+              <TouchableOpacity
+                disabled={isLoading}
+                onPress={() => router.back()}
+              >
                 <Text style={authStyles.footerLink}>Masuk di sini</Text>
               </TouchableOpacity>
             </View>

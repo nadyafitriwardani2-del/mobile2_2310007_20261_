@@ -1,11 +1,33 @@
+import { getAuthSession, UserData } from "@/services/authService";
 import { homeStyles } from "@/styles/homeStyles";
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useState } from "react";
 import { Alert, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function HomeScreen() {
-  const { email } = useLocalSearchParams<{ email?: string }>();
+  const { email: paramEmail } = useLocalSearchParams<{ email?: string }>();
+  const [user, setUser] = useState<UserData | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+
+      async function loadSession() {
+        const session = await getAuthSession();
+        if (isActive && session?.user) {
+          setUser(session.user);
+        }
+      }
+
+      loadSession();
+
+      return () => {
+        isActive = false;
+      };
+    }, [])
+  );
 
   const handleMenuPress = (menuName: string, targetRoute?: string) => {
     if (targetRoute) {
@@ -30,12 +52,14 @@ export default function HomeScreen() {
           <View style={homeStyles.statusBadge}>
             <Ionicons name="checkmark-circle" size={15} color="#059669" />
             <Text style={homeStyles.statusBadgeText}>
-              Berhasil Masuk (UI Mode)
+              Terhubung ke API (Sesi Aktif)
             </Text>
           </View>
-          <Text style={homeStyles.greetingTitle}>Halo, Selamat Datang!</Text>
+          <Text style={homeStyles.greetingTitle}>
+            {user?.nama ? `Halo, ${user.nama}!` : "Halo, Selamat Datang!"}
+          </Text>
           <Text style={homeStyles.greetingEmail}>
-            {email || "mahasiswa@kampus.ac.id"}
+            {user?.email || paramEmail || "mahasiswa@kampus.ac.id"}
           </Text>
         </View>
 
