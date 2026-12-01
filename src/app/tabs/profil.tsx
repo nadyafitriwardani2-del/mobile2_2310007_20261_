@@ -248,7 +248,17 @@ export default function ProfilScreen() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      Alert.alert("Berhasil", res.message);
+      setShowCurrent(false);
+      setShowNew(false);
+      setShowConfirm(false);
+      setActiveTab("profil");
+
+      const successText = res.message || "Kata sandi berhasil diperbarui.";
+      if (Platform.OS === "web") {
+        window.alert(successText);
+      } else {
+        Alert.alert("Berhasil", successText);
+      }
     } catch (error) {
       const msg =
         error instanceof Error
@@ -260,7 +270,40 @@ export default function ProfilScreen() {
     }
   };
 
+  const executeLogout = async () => {
+    try {
+      setIsLoggingOut(true);
+      const session = await getAuthSession();
+      const activeToken = session?.token || token;
+      if (activeToken) {
+        try {
+          await logoutApi(activeToken);
+        } catch {
+          // Tetap lanjutkan bersihkan sesi lokal meskipun request logout server gagal
+        }
+      }
+      await clearAuthSession();
+      setUser(null);
+      setToken(null);
+      router.replace("/login");
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
+
   const handleLogout = () => {
+    if (isLoggingOut) return;
+
+    if (Platform.OS === "web") {
+      const confirmed = window.confirm(
+        "Apakah Anda yakin ingin keluar dari akun?"
+      );
+      if (confirmed) {
+        void executeLogout();
+      }
+      return;
+    }
+
     Alert.alert(
       "Konfirmasi Keluar",
       "Apakah Anda yakin ingin keluar dari akun?",
@@ -269,17 +312,8 @@ export default function ProfilScreen() {
         {
           text: "Keluar",
           style: "destructive",
-          onPress: async () => {
-            try {
-              setIsLoggingOut(true);
-              if (token) {
-                await logoutApi(token);
-              }
-              await clearAuthSession();
-              router.replace("/login");
-            } finally {
-              setIsLoggingOut(false);
-            }
+          onPress: () => {
+            void executeLogout();
           },
         },
       ]

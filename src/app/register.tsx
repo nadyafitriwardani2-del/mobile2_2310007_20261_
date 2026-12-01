@@ -77,22 +77,23 @@ export default function RegisterScreen() {
         await saveAuthSession(response.user, response.token);
       }
 
-      Alert.alert(
-        "Pendaftaran Berhasil!",
-        `Akun atas nama ${cleanNama} berhasil dibuat.`,
-        [
+      const successMessage = `Akun atas nama ${cleanNama} telah terdaftar, silakan masuk ke halaman login.`;
+
+      if (Platform.OS === "web") {
+        window.alert(successMessage);
+        router.replace("/login");
+      } else {
+        Alert.alert("Pendaftaran Berhasil", successMessage, [
           {
-            text: "Lanjut",
-            onPress: () => {
-              if (response.token && response.user) {
-                router.replace("/tabs/home");
-              } else {
-                router.replace("/login");
-              }
-            },
+            text: "Masuk",
+            onPress: () => router.replace("/login"),
           },
-        ]
-      );
+        ]);
+        // Cadangan otomatis pindah ke login jika alert tidak ditekan manual
+        setTimeout(() => {
+          router.replace("/login");
+        }, 1500);
+      }
     } catch (error) {
       const message =
         error instanceof Error
