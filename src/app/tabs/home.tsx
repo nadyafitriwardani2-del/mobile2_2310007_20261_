@@ -40,6 +40,8 @@ export default function HomeScreen() {
     }
   };
 
+  const displayNama = user?.nama || user?.name || "";
+
   return (
     <SafeAreaView style={homeStyles.safeArea} edges={[]}>
       <ScrollView
@@ -52,11 +54,11 @@ export default function HomeScreen() {
           <View style={homeStyles.statusBadge}>
             <Ionicons name="checkmark-circle" size={15} color="#059669" />
             <Text style={homeStyles.statusBadgeText}>
-              Terhubung ke API (Sesi Aktif)
+              Terhubung ke Server Laravel 13
             </Text>
           </View>
           <Text style={homeStyles.greetingTitle}>
-            {user?.nama ? `Halo, ${user.nama}!` : "Halo, Selamat Datang!"}
+            {displayNama ? `Halo, ${displayNama}!` : "Halo, Selamat Datang!"}
           </Text>
           <Text style={homeStyles.greetingEmail}>
             {user?.email || paramEmail || "mahasiswa@kampus.ac.id"}
